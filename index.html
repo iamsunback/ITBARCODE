@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stock Checker v2</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <style>
+        :root {
+            --primary: #0056b3;
+            --secondary: #f8f9fa;
+            --success: #28a745;
+            --danger: #dc3545;
+            --text-main: #333;
+            --text-muted: #6c757d;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #e9ecef;
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        /* Top Navigation Bar */
+        .navbar {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            padding: 15px 20px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .navbar h1 {
+            margin: 0;
+            font-size: 20px;
+        }
+        .refresh-btn {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            padding: 8px 15px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .refresh-btn:hover, .refresh-btn:active {
+            background: white;
+            color: var(--primary);
+        }
+        
+        /* Container */
+        .container {
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+            box-sizing: border-box;
+            flex-grow: 1;
+        }
+
+        /* Loading Screen */
+        .loading-container {
+            text-align: center;
+            margin-top: 50px;
+            background: white;
+            padding: 40px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .loading-text {
+            font-size: 18px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+        }
+        .loading-count {
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--primary);
+        }
+
+        /* Main Search Area */
+        .hidden { display: none !important; }
+        
+        #barcodeInput {
+            width: 100%;
+            font-size: 24px;
+            padding: 15px;
+            text-align: center;
+            border: 2px solid var(--primary);
+            border-radius: 8px;
+            outline: none;
+            box-sizing: border-box;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+        #barcodeInput:focus {
+            border-color: var(--success);
+            box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.25);
+        }
+
+        /* Result Card */
+        .result-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            margin-top: 10px;
+            word-wrap: break-word;
+        }
+        .product-code {
+            font-size: 36px;
+            font-weight: 900;
+            color: var(--primary);
+            margin-bottom: 8px;
+            line-height: 1.2;
+        }
+        .product-name {
+            font-size: 20px;
+            color: var(--text-main);
+            margin-bottom: 20px;
+            line-height: 1.4;
+        }
+        .tags-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .tag {
+            background: var(--secondary);
+            border: 1px solid #dee2e6;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+        .tag-label { font-size: 11px; display: block; color: #adb5bd; text-transform: uppercase;}
+        .tag-value { display: block; }
+        
+        .barcode-display {
+            font-size: 16px;
+            color: var(--text-muted);
+            border-top: 1px dashed #dee2e6;
+            padding-top: 15px;
+            text-align: center;
+            letter-spacing: 1px;
+        }
+
+        .error-msg {
+            background: #fff3f3;
+            color: var(--danger);
+            border: 2px solid #ffc107;
+            font-size: 24px;
+            font-weight: bold;
+            text-align: center;
+            padding: 30px 20px;
+            border-radius: 12px;
+            margin-top: 10px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        /* Responsive ปรับขนาดสำหรับมือถือจอเล็ก */
+        @media (max-width: 480px) {
+            .product-code { font-size: 28px; }
+            .product-name { font-size: 18px; }
+            #barcodeInput { font-size: 20px; padding: 12px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="navbar">
+        <h1>📦 สินค้า V2</h1>
+        <button id="refreshBtn" class="refresh-btn" onclick="fetchDatabase()">
+            <span>🔄</span> Refresh
+        </button>
+    </div>
+
+    <div class="container">
+        <div id="loadingArea" class="loading-container">
+            <div class="spinner"></div>
+            <div class="loading-text">กำลังโหลดฐานข้อมูล...</div>
+            <div class="loading-count"><span id="rowCount">0</span> รายการ</div>
+        </div>
+
+        <div id="mainArea" class="hidden">
+            <input type="text" id="barcodeInput" placeholder="ยิงบาร์โค้ดที่นี่..." autocomplete="off">
+            
+            <div id="resultArea" class="result-card hidden">
+                <div id="resProductCode" class="product-code">-</div>
+                <div id="resProductName" class="product-name">-</div>
+                
+                <div class="tags-container">
+                    <div class="tag">
+                        <span class="tag-label">Brand</span>
+                        <span class="tag-value" id="resBrand">-</span>
+                    </div>
+                    <div class="tag">
+                        <span class="tag-label">Group</span>
+                        <span class="tag-value" id="resGroup">-</span>
+                    </div>
+                    <div class="tag">
+                        <span class="tag-label">Class</span>
+                        <span class="tag-value" id="resClass">-</span>
+                    </div>
+                </div>
+
+                <div class="barcode-display">
+                    Barcode: <strong id="resBarcode">-</strong>
+                </div>
+            </div>
+
+            <div id="errorArea" class="error-msg hidden">
+                ❌ ไม่พบข้อมูล
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // URL ของ Google Sheets (เผยแพร่เป็น CSV)
+        const baseCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYyPBlLXkACLnL0ARuWllgFKEC9iG_qBT8KVenBzneY3gNU6Ccl4kAv9gR5_t8_eAkr7Q11bGm77vQ/pub?output=csv";
+        
+        let dbData = {};
+
+        // ฟังก์ชันดึงและโหลดฐานข้อมูล
+        function fetchDatabase() {
+            // ซ่อนหน้าหลัก, แสดงหน้า Loading
+            document.getElementById('mainArea').classList.add('hidden');
+            document.getElementById('loadingArea').classList.remove('hidden');
+            document.getElementById('refreshBtn').disabled = true;
+            document.getElementById('refreshBtn').style.opacity = '0.5';
+
+            dbData = {}; // ล้างข้อมูลเดิม
+            let count = 0;
+            const countDisplay = document.getElementById('rowCount');
+            countDisplay.innerText = "0";
+
+            // เติม Date.now() ต่อท้าย URL เพื่อป้องกัน Browser Cache (บังคับให้ดึงข้อมูลใหม่เสมอเมื่อกด Refresh)
+            const cacheBusterUrl = baseCsvUrl + "&t=" + Date.now();
+
+            Papa.parse(cacheBusterUrl, {
+                download: true,
+                header: true,         // ให้อ่านบรรทัดแรกเป็นชื่อ Key
+                skipEmptyLines: true, // ข้ามบรรทัดว่าง
+                step: function(row) {
+                    // ทำงานทีละแถว (Stream)
+                    const data = row.data;
+                    const barcode = data["BARCODE"];
+                    
+                    if (barcode && barcode.trim() !== "") {
+                        const cleanBarcode = String(barcode).trim();
+                        dbData[cleanBarcode] = {
+                            productCode: data["PRODUCT_CODE"] || "",
+                            productName: data["PRODUCT_NAME"] || "",
+                            groupCode: data["GROUP_CODE"] || "",
+                            classCode: data["CLASS_CODE"] || "",
+                            brandCode: data["BRAND_CODE"] || ""
+                        };
+                        count++;
+                        
+                        // อัปเดตตัวเลขแสดงผลบนหน้าจอทุกๆ 200 รายการ เพื่อไม่ให้เบราว์เซอร์ทำงานหนักเกินไป (UI Lag)
+                        if (count % 200 === 0) {
+                            countDisplay.innerText = count.toLocaleString();
+                        }
+                    }
+                },
+                complete: function() {
+                    // อัปเดตตัวเลขครั้งสุดท้ายเมื่อโหลดเสร็จสมบูรณ์
+                    countDisplay.innerText = count.toLocaleString();
+                    
+                    // หน่วงเวลาเล็กน้อยให้ผู้ใช้เห็นว่าโหลดเสร็จแล้ว ก่อนสลับหน้า
+                    setTimeout(() => {
+                        document.getElementById('loadingArea').classList.add('hidden');
+                        document.getElementById('mainArea').classList.remove('hidden');
+                        
+                        const btn = document.getElementById('refreshBtn');
+                        btn.disabled = false;
+                        btn.style.opacity = '1';
+                        
+                        // นำเคอร์เซอร์ไปวางที่กล่อง input ทันที (พร้อมยิง)
+                        document.getElementById('barcodeInput').focus();
+                    }, 600);
+                },
+                error: function(err) {
+                    alert("เกิดข้อผิดพลาดในการโหลดข้อมูล: " + err);
+                    document.getElementById('refreshBtn').disabled = false;
+                    document.getElementById('refreshBtn').style.opacity = '1';
+                }
+            });
+        }
+
+        // จัดการเมื่อมีการยิงบาร์โค้ด
+        document.getElementById('barcodeInput').addEventListener('keypress', function(e) {
+            // เมื่อยิงบาร์โค้ดเสร็จ เครื่องสแกนจะส่งคำสั่งปุ่ม Enter เสมอ
+            if (e.key === 'Enter') {
+                const barcode = this.value.trim();
+                
+                // เคลียร์กล่อง input ทันทีเพื่อรอรับการสแกนครั้งถัดไป
+                this.value = ''; 
+                
+                if (barcode === "") return;
+
+                const resultArea = document.getElementById('resultArea');
+                const errorArea = document.getElementById('errorArea');
+
+                // ค้นหาบาร์โค้ดใน dbData
+                if (dbData[barcode]) {
+                    const item = dbData[barcode];
+                    
+                    document.getElementById('resProductCode').innerText = item.productCode || "-";
+                    document.getElementById('resProductName').innerText = item.productName || "-";
+                    document.getElementById('resBrand').innerText = item.brandCode || "-";
+                    document.getElementById('resGroup').innerText = item.groupCode || "-";
+                    document.getElementById('resClass').innerText = item.classCode || "-";
+                    document.getElementById('resBarcode').innerText = barcode;
+                    
+                    resultArea.classList.remove('hidden');
+                    errorArea.classList.add('hidden');
+                } else {
+                    // ไม่พบข้อมูล
+                    resultArea.classList.add('hidden');
+                    errorArea.classList.remove('hidden');
+                }
+            }
+        });
+
+        // สั่งให้โหลดฐานข้อมูลอัตโนมัติเมื่อเปิดหน้าเว็บครั้งแรก
+        window.onload = function() {
+            fetchDatabase();
+        };
+    </script>
+</body>
+</html>
