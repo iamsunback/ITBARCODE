@@ -3,14 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Stock Checker v2</title>
+    <title>Stock Checker v3</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         :root {
             --primary: #0056b3;
             --secondary: #f8f9fa;
             --success: #28a745;
             --danger: #dc3545;
+            --warning: #ffc107;
             --text-main: #333;
             --text-muted: #6c757d;
         }
@@ -25,7 +27,6 @@
             align-items: center;
             min-height: 100vh;
         }
-        /* Top Navigation Bar */
         .navbar {
             width: 100%;
             background: var(--primary);
@@ -36,11 +37,11 @@
             justify-content: space-between;
             align-items: center;
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
         }
-        .navbar h1 {
-            margin: 0;
-            font-size: 20px;
-        }
+        .navbar h1 { margin: 0; font-size: 20px; }
         .refresh-btn {
             background: rgba(255, 255, 255, 0.2);
             color: white;
@@ -54,12 +55,8 @@
             align-items: center;
             gap: 5px;
         }
-        .refresh-btn:hover, .refresh-btn:active {
-            background: white;
-            color: var(--primary);
-        }
+        .refresh-btn:hover { background: white; color: var(--primary); }
         
-        /* Container */
         .container {
             width: 100%;
             max-width: 600px;
@@ -68,15 +65,7 @@
             flex-grow: 1;
         }
 
-        /* Loading Screen */
-        .loading-container {
-            text-align: center;
-            margin-top: 50px;
-            background: white;
-            padding: 40px 20px;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
-        }
+        .loading-container { text-align: center; margin-top: 50px; background: white; padding: 40px 20px; border-radius: 12px; }
         .spinner {
             border: 4px solid #f3f3f3;
             border-top: 4px solid var(--primary);
@@ -87,18 +76,9 @@
             margin: 0 auto 20px auto;
         }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .loading-text {
-            font-size: 18px;
-            color: var(--text-muted);
-            margin-bottom: 10px;
-        }
-        .loading-count {
-            font-size: 28px;
-            font-weight: bold;
-            color: var(--primary);
-        }
+        .loading-text { font-size: 18px; color: var(--text-muted); margin-bottom: 10px; }
+        .loading-count { font-size: 28px; font-weight: bold; color: var(--primary); }
 
-        /* Main Search Area */
         .hidden { display: none !important; }
         
         #barcodeInput {
@@ -110,88 +90,107 @@
             border-radius: 8px;
             outline: none;
             box-sizing: border-box;
-            margin-bottom: 20px;
+            margin-bottom: 15px;
             box-shadow: 0 4px 6px rgba(0,0,0,0.05);
         }
-        #barcodeInput:focus {
-            border-color: var(--success);
-            box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.25);
-        }
+        #barcodeInput:focus { border-color: var(--success); box-shadow: 0 0 0 3px rgba(40, 167, 69, 0.25); }
 
-        /* Result Card */
         .result-card {
             background: white;
             border-radius: 12px;
             padding: 20px;
             box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-            margin-top: 10px;
+            margin-bottom: 20px;
             word-wrap: break-word;
         }
-        .product-code {
-            font-size: 36px;
-            font-weight: 900;
-            color: var(--primary);
-            margin-bottom: 8px;
-            line-height: 1.2;
-        }
-        .product-name {
-            font-size: 20px;
-            color: var(--text-main);
-            margin-bottom: 20px;
-            line-height: 1.4;
-        }
-        .tags-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 20px;
-        }
-        .tag {
-            background: var(--secondary);
-            border: 1px solid #dee2e6;
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 14px;
-            color: var(--text-muted);
-            font-weight: 500;
-        }
-        .tag-label { font-size: 11px; display: block; color: #adb5bd; text-transform: uppercase;}
-        .tag-value { display: block; }
+        .product-code { font-size: 32px; font-weight: 900; color: var(--primary); margin-bottom: 8px; }
+        .product-name { font-size: 18px; color: var(--text-main); margin-bottom: 15px; }
         
-        .barcode-display {
-            font-size: 16px;
-            color: var(--text-muted);
-            border-top: 1px dashed #dee2e6;
-            padding-top: 15px;
-            text-align: center;
-            letter-spacing: 1px;
-        }
+        .tags-container { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+        .tag { background: var(--secondary); border: 1px solid #dee2e6; padding: 5px 12px; border-radius: 20px; font-size: 12px; color: var(--text-muted); }
+        .tag-label { display: block; color: #adb5bd; text-transform: uppercase; font-size: 10px;}
+        .barcode-display { font-size: 14px; color: var(--text-muted); border-top: 1px dashed #dee2e6; padding-top: 10px; text-align: center; }
 
         .error-msg {
-            background: #fff3f3;
-            color: var(--danger);
-            border: 2px solid #ffc107;
-            font-size: 24px;
-            font-weight: bold;
-            text-align: center;
-            padding: 30px 20px;
-            border-radius: 12px;
-            margin-top: 10px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+            background: #fff3f3; color: var(--danger); border: 2px solid #ffc107; font-size: 20px; font-weight: bold; text-align: center; padding: 20px; border-radius: 12px; margin-bottom: 20px;
         }
 
-        /* Responsive ปรับขนาดสำหรับมือถือจอเล็ก */
+        /* ส่วนประวัติการสแกน (History Section) */
+        .history-section {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            margin-top: 20px;
+        }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #e9ecef;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        .history-header h3 { margin: 0; font-size: 18px; color: var(--text-main); }
+        .action-btns { display: flex; gap: 8px; }
+        .btn-export {
+            background: var(--success); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold;
+        }
+        .btn-clear {
+            background: var(--danger); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold;
+        }
+
+        /* Card ประวัติย่อย */
+        .history-list { display: flex; flex-direction: column; gap: 10px; }
+        .history-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 10px 12px;
+            position: relative;
+        }
+        .hist-info { flex-grow: 1; padding-right: 15px; }
+        .hist-code { font-weight: bold; color: var(--primary); font-size: 16px; margin-bottom: 4px; }
+        .hist-name { font-size: 13px; color: var(--text-muted); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        
+        .hist-count {
+            background: var(--primary);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            min-width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            margin-right: 10px;
+            flex-shrink: 0;
+        }
+        .hist-delete {
+            background: none;
+            border: none;
+            color: #adb5bd;
+            font-size: 20px;
+            cursor: pointer;
+            padding: 0 5px;
+            flex-shrink: 0;
+        }
+        .hist-delete:hover { color: var(--danger); }
+        .empty-history { text-align: center; color: #adb5bd; font-size: 14px; padding: 20px 0; }
+
         @media (max-width: 480px) {
-            .product-code { font-size: 28px; }
-            .product-name { font-size: 18px; }
-            #barcodeInput { font-size: 20px; padding: 12px; }
+            .product-code { font-size: 26px; }
         }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h1>📦 สินค้า V2</h1>
+        <h1>📦 สินค้า V3</h1>
         <button id="refreshBtn" class="refresh-btn" onclick="fetchDatabase()">
             <span>🔄</span> Refresh
         </button>
@@ -210,124 +209,111 @@
             <div id="resultArea" class="result-card hidden">
                 <div id="resProductCode" class="product-code">-</div>
                 <div id="resProductName" class="product-name">-</div>
-                
                 <div class="tags-container">
-                    <div class="tag">
-                        <span class="tag-label">Brand</span>
-                        <span class="tag-value" id="resBrand">-</span>
-                    </div>
-                    <div class="tag">
-                        <span class="tag-label">Group</span>
-                        <span class="tag-value" id="resGroup">-</span>
-                    </div>
-                    <div class="tag">
-                        <span class="tag-label">Class</span>
-                        <span class="tag-value" id="resClass">-</span>
-                    </div>
+                    <div class="tag"><span class="tag-label">Brand</span><span id="resBrand">-</span></div>
+                    <div class="tag"><span class="tag-label">Group</span><span id="resGroup">-</span></div>
+                    <div class="tag"><span class="tag-label">Class</span><span id="resClass">-</span></div>
                 </div>
-
-                <div class="barcode-display">
-                    Barcode: <strong id="resBarcode">-</strong>
-                </div>
+                <div class="barcode-display">Barcode: <strong id="resBarcode">-</strong></div>
             </div>
 
-            <div id="errorArea" class="error-msg hidden">
-                ❌ ไม่พบข้อมูล
+            <div id="errorArea" class="error-msg hidden">❌ ไม่พบข้อมูล</div>
+
+            <div class="history-section">
+                <div class="history-header">
+                    <h3>ประวัติการสแกน (<span id="totalItemsCount">0</span>)</h3>
+                    <div class="action-btns">
+                        <button class="btn-export" onclick="exportExcel()">⬇️ Excel</button>
+                        <button class="btn-clear" onclick="clearHistory()">🗑️ Clear All</button>
+                    </div>
+                </div>
+                <div id="historyList" class="history-list">
+                    <div class="empty-history">ยังไม่มีรายการสแกน</div>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
-        // URL ของ Google Sheets (เผยแพร่เป็น CSV)
-        const baseCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYyPBlLXkACLnL0ARuWllgFKEC9iG_qBT8KVenBzneY3gNU6Ccl4kAv9gR5_t8_eAkr7Q11bGm77vQ/pub?output=csv";
-        
+        const baseCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYyPBlLXkACLnL0ARuWllgFKEC9iG_qBT8KVenBzneY3gNU6Ccl4kAv9gR5_t8_eAkr7Q11bGm77vQ/pub?gid=0&single=true&output=csv";
         let dbData = {};
+        
+        // ตัวแปรเก็บประวัติการสแกน
+        let scanHistory = []; 
 
-        // ฟังก์ชันดึงและโหลดฐานข้อมูล
-        function fetchDatabase() {
-            // ซ่อนหน้าหลัก, แสดงหน้า Loading
+        async function fetchDatabase() {
             document.getElementById('mainArea').classList.add('hidden');
             document.getElementById('loadingArea').classList.remove('hidden');
-            document.getElementById('refreshBtn').disabled = true;
-            document.getElementById('refreshBtn').style.opacity = '0.5';
+            const btn = document.getElementById('refreshBtn');
+            btn.disabled = true;
+            btn.style.opacity = '0.5';
 
-            dbData = {}; // ล้างข้อมูลเดิม
+            dbData = {}; 
             let count = 0;
             const countDisplay = document.getElementById('rowCount');
             countDisplay.innerText = "0";
 
-            // เติม Date.now() ต่อท้าย URL เพื่อป้องกัน Browser Cache (บังคับให้ดึงข้อมูลใหม่เสมอเมื่อกด Refresh)
-            const cacheBusterUrl = baseCsvUrl + "&t=" + Date.now();
+            try {
+                const fetchUrl = baseCsvUrl + "&t=" + new Date().getTime();
+                const response = await fetch(fetchUrl);
+                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
+                
+                const csvText = await response.text();
 
-            Papa.parse(cacheBusterUrl, {
-                download: true,
-                header: true,         // ให้อ่านบรรทัดแรกเป็นชื่อ Key
-                skipEmptyLines: true, // ข้ามบรรทัดว่าง
-                step: function(row) {
-                    // ทำงานทีละแถว (Stream)
-                    const data = row.data;
-                    const barcode = data["BARCODE"];
-                    
-                    if (barcode && barcode.trim() !== "") {
-                        const cleanBarcode = String(barcode).trim();
-                        dbData[cleanBarcode] = {
-                            productCode: data["PRODUCT_CODE"] || "",
-                            productName: data["PRODUCT_NAME"] || "",
-                            groupCode: data["GROUP_CODE"] || "",
-                            classCode: data["CLASS_CODE"] || "",
-                            brandCode: data["BRAND_CODE"] || ""
-                        };
-                        count++;
-                        
-                        // อัปเดตตัวเลขแสดงผลบนหน้าจอทุกๆ 200 รายการ เพื่อไม่ให้เบราว์เซอร์ทำงานหนักเกินไป (UI Lag)
-                        if (count % 200 === 0) {
-                            countDisplay.innerText = count.toLocaleString();
-                        }
+                Papa.parse(csvText, {
+                    header: true,
+                    skipEmptyLines: true,
+                    chunk: function(results) {
+                        results.data.forEach(data => {
+                            const barcode = data["BARCODE"];
+                            if (barcode && barcode.trim() !== "") {
+                                dbData[String(barcode).trim()] = {
+                                    productCode: data["PRODUCT_CODE"] || "",
+                                    productName: data["PRODUCT_NAME"] || "",
+                                    groupCode: data["GROUP_CODE"] || "",
+                                    classCode: data["CLASS_CODE"] || "",
+                                    brandCode: data["BRAND_CODE"] || ""
+                                };
+                                count++;
+                            }
+                        });
+                        countDisplay.innerText = count.toLocaleString();
+                    },
+                    complete: function() {
+                        countDisplay.innerText = count.toLocaleString();
+                        setTimeout(() => {
+                            document.getElementById('loadingArea').classList.add('hidden');
+                            document.getElementById('mainArea').classList.remove('hidden');
+                            btn.disabled = false;
+                            btn.style.opacity = '1';
+                            document.getElementById('barcodeInput').focus();
+                            
+                            // โหลดประวัติเดิมจาก LocalStorage (ถ้ามี) เพื่อไม่ให้หายตอนรีเฟรชฐานข้อมูล
+                            loadHistoryFromStorage();
+                        }, 500);
                     }
-                },
-                complete: function() {
-                    // อัปเดตตัวเลขครั้งสุดท้ายเมื่อโหลดเสร็จสมบูรณ์
-                    countDisplay.innerText = count.toLocaleString();
-                    
-                    // หน่วงเวลาเล็กน้อยให้ผู้ใช้เห็นว่าโหลดเสร็จแล้ว ก่อนสลับหน้า
-                    setTimeout(() => {
-                        document.getElementById('loadingArea').classList.add('hidden');
-                        document.getElementById('mainArea').classList.remove('hidden');
-                        
-                        const btn = document.getElementById('refreshBtn');
-                        btn.disabled = false;
-                        btn.style.opacity = '1';
-                        
-                        // นำเคอร์เซอร์ไปวางที่กล่อง input ทันที (พร้อมยิง)
-                        document.getElementById('barcodeInput').focus();
-                    }, 600);
-                },
-                error: function(err) {
-                    alert("เกิดข้อผิดพลาดในการโหลดข้อมูล: " + err);
-                    document.getElementById('refreshBtn').disabled = false;
-                    document.getElementById('refreshBtn').style.opacity = '1';
-                }
-            });
+                });
+            } catch (error) {
+                alert("เกิดข้อผิดพลาดในการโหลดข้อมูล\n\nรายละเอียด: " + error.message);
+                btn.disabled = false;
+                btn.style.opacity = '1';
+                document.getElementById('loadingArea').classList.add('hidden');
+            }
         }
 
-        // จัดการเมื่อมีการยิงบาร์โค้ด
         document.getElementById('barcodeInput').addEventListener('keypress', function(e) {
-            // เมื่อยิงบาร์โค้ดเสร็จ เครื่องสแกนจะส่งคำสั่งปุ่ม Enter เสมอ
             if (e.key === 'Enter') {
                 const barcode = this.value.trim();
-                
-                // เคลียร์กล่อง input ทันทีเพื่อรอรับการสแกนครั้งถัดไป
                 this.value = ''; 
-                
                 if (barcode === "") return;
 
                 const resultArea = document.getElementById('resultArea');
                 const errorArea = document.getElementById('errorArea');
 
-                // ค้นหาบาร์โค้ดใน dbData
                 if (dbData[barcode]) {
                     const item = dbData[barcode];
                     
+                    // แสดงผลด้านบน
                     document.getElementById('resProductCode').innerText = item.productCode || "-";
                     document.getElementById('resProductName').innerText = item.productName || "-";
                     document.getElementById('resBrand').innerText = item.brandCode || "-";
@@ -337,15 +323,125 @@
                     
                     resultArea.classList.remove('hidden');
                     errorArea.classList.add('hidden');
+
+                    // เพิ่มลงประวัติ
+                    addToHistory(barcode, item);
                 } else {
-                    // ไม่พบข้อมูล
                     resultArea.classList.add('hidden');
                     errorArea.classList.remove('hidden');
                 }
             }
         });
 
-        // สั่งให้โหลดฐานข้อมูลอัตโนมัติเมื่อเปิดหน้าเว็บครั้งแรก
+        // --- ระบบประวัติการสแกน (History System) ---
+
+        function addToHistory(barcode, itemData) {
+            // ค้นหาว่าเคยยิง barcode นี้ไปหรือยัง
+            const existingIndex = scanHistory.findIndex(h => h.barcode === barcode);
+
+            if (existingIndex > -1) {
+                // ถ้ามีแล้ว ให้ดึงออกมาบวกจำนวน และย้ายไปไว้บนสุด (ลบจากที่เดิมก่อน)
+                let item = scanHistory.splice(existingIndex, 1)[0];
+                item.qty += 1;
+                scanHistory.unshift(item); // ดันเข้าหน้าสุด
+            } else {
+                // ถ้ายังไม่มี ให้สร้างใหม่ไว้บนสุด
+                scanHistory.unshift({
+                    barcode: barcode,
+                    productCode: itemData.productCode,
+                    productName: itemData.productName,
+                    qty: 1
+                });
+            }
+            saveAndRenderHistory();
+        }
+
+        function removeHistoryItem(barcode) {
+            scanHistory = scanHistory.filter(h => h.barcode !== barcode);
+            saveAndRenderHistory();
+            document.getElementById('barcodeInput').focus();
+        }
+
+        function clearHistory() {
+            if (scanHistory.length === 0) return;
+            if (confirm("คุณต้องการลบประวัติการสแกนทั้งหมดใช่หรือไม่?")) {
+                scanHistory = [];
+                saveAndRenderHistory();
+            }
+            document.getElementById('barcodeInput').focus();
+        }
+
+        function saveAndRenderHistory() {
+            // บันทึกเก็บไว้ในเครื่อง เผื่อเผลอปิดเว็บหรือกดรีเฟรชจะได้ไม่หาย
+            localStorage.setItem('stock_scan_history', JSON.stringify(scanHistory));
+            renderHistoryUI();
+        }
+
+        function loadHistoryFromStorage() {
+            const saved = localStorage.getItem('stock_scan_history');
+            if (saved) {
+                scanHistory = JSON.parse(saved);
+                renderHistoryUI();
+            }
+        }
+
+        function renderHistoryUI() {
+            const listEl = document.getElementById('historyList');
+            document.getElementById('totalItemsCount').innerText = scanHistory.length;
+
+            if (scanHistory.length === 0) {
+                listEl.innerHTML = '<div class="empty-history">ยังไม่มีรายการสแกน</div>';
+                return;
+            }
+
+            listEl.innerHTML = '';
+            scanHistory.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'history-item';
+                card.innerHTML = `
+                    <div class="hist-count">${item.qty}</div>
+                    <div class="hist-info">
+                        <div class="hist-code">${item.productCode}</div>
+                        <div class="hist-name">${item.productName}</div>
+                    </div>
+                    <button class="hist-delete" onclick="removeHistoryItem('${item.barcode}')">✖</button>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        // --- ระบบ Export เป็น Excel ---
+        function exportExcel() {
+            if (scanHistory.length === 0) {
+                alert("ไม่มีข้อมูลสำหรับส่งออก");
+                return;
+            }
+
+            // จัดเรียงข้อมูลเพื่อเตรียมลง Excel
+            const exportData = scanHistory.map((item, index) => ({
+                "No.": index + 1,
+                "Product Code": item.productCode,
+                "Product Name": item.productName,
+                "Barcode": item.barcode,
+                "Qty (จำนวน)": item.qty
+            }));
+
+            // สร้าง Workbook
+            const ws = XLSX.utils.json_to_sheet(exportData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Scan History");
+
+            // สร้างชื่อไฟล์แนบวันที่และเวลา
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+            const timeStr = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+            const fileName = `Stock_Count_${dateStr}_${timeStr}.xlsx`;
+
+            // สั่งโหลดไฟล์
+            XLSX.writeFile(wb, fileName);
+            document.getElementById('barcodeInput').focus();
+        }
+
         window.onload = function() {
             fetchDatabase();
         };
