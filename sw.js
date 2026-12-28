@@ -1,5 +1,5 @@
 const prefix = 'itbarcode-' + self.registration.scope;
-const version = prefix + '-4.0.0';
+const version = prefix + '-4.1.0';
 const files = ['./','./index.html','./app.js',
     'https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'

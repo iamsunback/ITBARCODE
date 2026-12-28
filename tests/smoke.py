@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
 assets = dict(zip(['/papa.js','/xlsx.js'],[Path(p).read_bytes() for p in sys.argv[1:]]))
-csv = 'BARCODE,PRODUCT_CODE,PRODUCT_NAME,GROUP_CODE,CLASS_CODE,BRAND_CODE\n001,A,<b>Test</b>,G,C,B'
+csv = 'BARCODE,PRODUCT_CODE,PRODUCT_NAME,GROUP_CODE,CLASS_CODE,BRAND_CODE\n001,A,<b>Test</b>,G,C,B\n6940056135315,IP4-002036,RAPOO,G,C,B'
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
@@ -80,6 +80,25 @@ with sync_playwright() as pw:
     a.reload()
     a.wait_for_selector('input:enabled')
     assert '0 ชิ้น' in a.inner_text('#totalItemsCount')
+    scan(a,'940056135315')
+    a.wait_for_selector('#errorArea:visible')
+    for qty, raw in enumerate(['ตภจจถุๅ-ถ-ๅถ','ุตภจจถุๅ-ถ-ๅถ','6940056135315','๖๙๔๐๐๕๖๑๓๕๓๑๕'],1):
+        scan(a,raw)
+        a.wait_for_selector(f'.hist-count:text-is("{qty}")')
+        assert a.inner_text('#resBarcode') == '6940056135315'
+    assert a.locator('.history-item').count() == 1
+    scan(a,'จจๅ')
+    a.wait_for_selector('#resBarcode:text-is("001")')
+    assert a.evaluate('''() => {
+        const raw = 'ตภจจถุๅ-ถ-ๅถ';
+        const suffix = '940056135315';
+        const resolve = (...codes) => resolveBarcode(raw,new Set(codes));
+        return resolve('7'+suffix) === suffix &&
+            resolve('6'+suffix,'7'+suffix) === suffix &&
+            resolve('6'+suffix,suffix) === suffix &&
+            resolve('6'+suffix,raw) === raw &&
+            resolveBarcode('ๅ/-ภถุึคตจ',new Set()) === '1234567890';
+    }''')
     assert not errors, errors
     print('PASS')
     browser.close()

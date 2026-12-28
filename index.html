@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Stock Checker v4</title>
+    <title>Stock Checker v4.1</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
@@ -200,7 +200,7 @@
 <body>
 
     <div class="navbar">
-        <h1>📦 สินค้า V4</h1>
+        <h1>📦 สินค้า V4.1</h1>
         <button id="refreshBtn" class="refresh-btn" onclick="fetchDatabase()">
             <span>🔄</span> Refresh
         </button>
@@ -212,7 +212,7 @@
         <p id="failure" role="alert"></p>
         <small id="offline"></small>
         <div id="mainArea">
-            <input type="text" disabled id="barcodeInput" placeholder="ยิงบาร์โค้ดที่นี่..." autocomplete="off">
+            <input type="text" disabled id="barcodeInput" placeholder="สแกนบาร์โค้ดได้ทั้ง TH และ EN" autocomplete="off">
             
             <div id="resultArea" class="result-card hidden">
                 <div id="resProductCode" class="product-code">-</div>

@@ -152,16 +152,43 @@ async function change(action,barcode,product,qty) {
     await render().catch(failure);
 }
 
+// Thai Kedmanee number row, including the combining vowels on 6 and 7.
+const thaiKeys = 'จๅ/-ภถุึคต';
+function resolveBarcode(raw, products) {
+    if (products.has(raw) || !/[ก-๙]/.test(raw)) return raw;
+    const digits = Array.from(raw, ch => {
+        if (/[๐-๙]/.test(ch)) return String(ch.charCodeAt(0) - 0x0e50);
+        const key = thaiKeys.indexOf(ch);
+        return key < 0 ? ch : String(key);
+    }).join('');
+    if (!/^\d+$/.test(digits)) return raw;
+    if (products.has(digits)) return digits;
+
+    // Some Thai input methods suppress an initial standalone ุ (6) or ึ (7).
+    // Never infer a prefix for English input or a literal Thai numeral string.
+    if (digits.length === 12 && /[จๅภถุึคต]/.test(raw)) {
+        const matches = ['6','7'].map(prefix => prefix + digits)
+            .filter(code => products.has(code));
+        if (matches.length === 1) {
+            const sum = Array.from(matches[0]).reduce((total, digit, i) =>
+                total + Number(digit) * (i % 2 ? 3 : 1), 0);
+            if (sum % 10 === 0) return matches[0];
+        }
+    }
+    return digits;
+}
+
 input.addEventListener('keydown', e => {
     if (e.key !== 'Enter' || e.isComposing) return;
-    const code = input.value.trim();
+    const raw = input.value.trim();
     input.value = '';
-    if (!code) return;
+    if (!raw) return;
+    const code = resolveBarcode(raw, catalog.products);
     const product = catalog.products.get(code);
     if (product) change('scan',code,product);
     else {
         $('resultArea').classList.add('hidden');
-        $('errorArea').textContent = '❌ ไม่พบข้อมูล ' + code;
+        $('errorArea').textContent = '❌ ไม่พบข้อมูล ' + code + ' • กรุณาสแกนใหม่';
         $('errorArea').classList.remove('hidden');
     }
 });
