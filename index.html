@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Stock Checker v3</title>
+    <title>Stock Checker v4</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
@@ -185,26 +185,34 @@
         @media (max-width: 480px) {
             .product-code { font-size: 26px; }
         }
+
+        #status, #totalItemsCount { font-size:14px; color:#43536a }
+        #warning, #failure { color:#ac2132; overflow-wrap:anywhere }
+        .history-header,.action-btns { flex-wrap:wrap; gap:8px }
+        .hist-info { min-width:0; overflow-wrap:anywhere }
+        .history-item { flex-wrap:wrap; gap:6px }
+        .hist-info { flex:1 1 140px }
+        .controls button,#undo,#more { padding:9px; border:1px solid #cad7e6; border-radius:6px; background:white; cursor:pointer }
+        button:disabled { opacity:.5 }
+        #more { margin-top:12px }
     </style>
 </head>
 <body>
 
     <div class="navbar">
-        <h1>📦 สินค้า V3</h1>
+        <h1>📦 สินค้า V4</h1>
         <button id="refreshBtn" class="refresh-btn" onclick="fetchDatabase()">
             <span>🔄</span> Refresh
         </button>
     </div>
 
     <div class="container">
-        <div id="loadingArea" class="loading-container">
-            <div class="spinner"></div>
-            <div class="loading-text">กำลังโหลดฐานข้อมูล...</div>
-            <div class="loading-count"><span id="rowCount">0</span> รายการ</div>
-        </div>
-
-        <div id="mainArea" class="hidden">
-            <input type="text" id="barcodeInput" placeholder="ยิงบาร์โค้ดที่นี่..." autocomplete="off">
+        <p id="status" role="status">กำลังเปิดฐานข้อมูล…</p>
+        <p id="warning" role="alert"></p>
+        <p id="failure" role="alert"></p>
+        <small id="offline"></small>
+        <div id="mainArea">
+            <input type="text" disabled id="barcodeInput" placeholder="ยิงบาร์โค้ดที่นี่..." autocomplete="off">
             
             <div id="resultArea" class="result-card hidden">
                 <div id="resProductCode" class="product-code">-</div>
@@ -221,8 +229,8 @@
 
             <div class="history-section">
                 <div class="history-header">
-                    <h3>ประวัติการสแกน (<span id="totalItemsCount">0</span>)</h3>
-                    <div class="action-btns">
+                    <h3>ประวัติการสแกน <br><span id="totalItemsCount">0 รายการ</span></h3>
+                    <div class="action-btns"><button id="undo" disabled>ย้อนกลับ</button>
                         <button class="btn-export" onclick="exportExcel()">⬇️ Excel</button>
                         <button class="btn-clear" onclick="clearHistory()">🗑️ Clear All</button>
                     </div>
@@ -232,219 +240,8 @@
                 </div>
             </div>
         </div>
+        <button id="more" hidden>แสดงเพิ่ม</button>
     </div>
-
-    <script>
-        const baseCsvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQYyPBlLXkACLnL0ARuWllgFKEC9iG_qBT8KVenBzneY3gNU6Ccl4kAv9gR5_t8_eAkr7Q11bGm77vQ/pub?gid=0&single=true&output=csv";
-        let dbData = {};
-        
-        // ตัวแปรเก็บประวัติการสแกน
-        let scanHistory = []; 
-
-        async function fetchDatabase() {
-            document.getElementById('mainArea').classList.add('hidden');
-            document.getElementById('loadingArea').classList.remove('hidden');
-            const btn = document.getElementById('refreshBtn');
-            btn.disabled = true;
-            btn.style.opacity = '0.5';
-
-            dbData = {}; 
-            let count = 0;
-            const countDisplay = document.getElementById('rowCount');
-            countDisplay.innerText = "0";
-
-            try {
-                const fetchUrl = baseCsvUrl + "&t=" + new Date().getTime();
-                const response = await fetch(fetchUrl);
-                if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
-                
-                const csvText = await response.text();
-
-                Papa.parse(csvText, {
-                    header: true,
-                    skipEmptyLines: true,
-                    chunk: function(results) {
-                        results.data.forEach(data => {
-                            const barcode = data["BARCODE"];
-                            if (barcode && barcode.trim() !== "") {
-                                dbData[String(barcode).trim()] = {
-                                    productCode: data["PRODUCT_CODE"] || "",
-                                    productName: data["PRODUCT_NAME"] || "",
-                                    groupCode: data["GROUP_CODE"] || "",
-                                    classCode: data["CLASS_CODE"] || "",
-                                    brandCode: data["BRAND_CODE"] || ""
-                                };
-                                count++;
-                            }
-                        });
-                        countDisplay.innerText = count.toLocaleString();
-                    },
-                    complete: function() {
-                        countDisplay.innerText = count.toLocaleString();
-                        setTimeout(() => {
-                            document.getElementById('loadingArea').classList.add('hidden');
-                            document.getElementById('mainArea').classList.remove('hidden');
-                            btn.disabled = false;
-                            btn.style.opacity = '1';
-                            document.getElementById('barcodeInput').focus();
-                            
-                            // โหลดประวัติเดิมจาก LocalStorage (ถ้ามี) เพื่อไม่ให้หายตอนรีเฟรชฐานข้อมูล
-                            loadHistoryFromStorage();
-                        }, 500);
-                    }
-                });
-            } catch (error) {
-                alert("เกิดข้อผิดพลาดในการโหลดข้อมูล\n\nรายละเอียด: " + error.message);
-                btn.disabled = false;
-                btn.style.opacity = '1';
-                document.getElementById('loadingArea').classList.add('hidden');
-            }
-        }
-
-        document.getElementById('barcodeInput').addEventListener('keypress', function(e) {
-            if (e.key === 'Enter') {
-                const barcode = this.value.trim();
-                this.value = ''; 
-                if (barcode === "") return;
-
-                const resultArea = document.getElementById('resultArea');
-                const errorArea = document.getElementById('errorArea');
-
-                if (dbData[barcode]) {
-                    const item = dbData[barcode];
-                    
-                    // แสดงผลด้านบน
-                    document.getElementById('resProductCode').innerText = item.productCode || "-";
-                    document.getElementById('resProductName').innerText = item.productName || "-";
-                    document.getElementById('resBrand').innerText = item.brandCode || "-";
-                    document.getElementById('resGroup').innerText = item.groupCode || "-";
-                    document.getElementById('resClass').innerText = item.classCode || "-";
-                    document.getElementById('resBarcode').innerText = barcode;
-                    
-                    resultArea.classList.remove('hidden');
-                    errorArea.classList.add('hidden');
-
-                    // เพิ่มลงประวัติ
-                    addToHistory(barcode, item);
-                } else {
-                    resultArea.classList.add('hidden');
-                    errorArea.classList.remove('hidden');
-                }
-            }
-        });
-
-        // --- ระบบประวัติการสแกน (History System) ---
-
-        function addToHistory(barcode, itemData) {
-            // ค้นหาว่าเคยยิง barcode นี้ไปหรือยัง
-            const existingIndex = scanHistory.findIndex(h => h.barcode === barcode);
-
-            if (existingIndex > -1) {
-                // ถ้ามีแล้ว ให้ดึงออกมาบวกจำนวน และย้ายไปไว้บนสุด (ลบจากที่เดิมก่อน)
-                let item = scanHistory.splice(existingIndex, 1)[0];
-                item.qty += 1;
-                scanHistory.unshift(item); // ดันเข้าหน้าสุด
-            } else {
-                // ถ้ายังไม่มี ให้สร้างใหม่ไว้บนสุด
-                scanHistory.unshift({
-                    barcode: barcode,
-                    productCode: itemData.productCode,
-                    productName: itemData.productName,
-                    qty: 1
-                });
-            }
-            saveAndRenderHistory();
-        }
-
-        function removeHistoryItem(barcode) {
-            scanHistory = scanHistory.filter(h => h.barcode !== barcode);
-            saveAndRenderHistory();
-            document.getElementById('barcodeInput').focus();
-        }
-
-        function clearHistory() {
-            if (scanHistory.length === 0) return;
-            if (confirm("คุณต้องการลบประวัติการสแกนทั้งหมดใช่หรือไม่?")) {
-                scanHistory = [];
-                saveAndRenderHistory();
-            }
-            document.getElementById('barcodeInput').focus();
-        }
-
-        function saveAndRenderHistory() {
-            // บันทึกเก็บไว้ในเครื่อง เผื่อเผลอปิดเว็บหรือกดรีเฟรชจะได้ไม่หาย
-            localStorage.setItem('stock_scan_history', JSON.stringify(scanHistory));
-            renderHistoryUI();
-        }
-
-        function loadHistoryFromStorage() {
-            const saved = localStorage.getItem('stock_scan_history');
-            if (saved) {
-                scanHistory = JSON.parse(saved);
-                renderHistoryUI();
-            }
-        }
-
-        function renderHistoryUI() {
-            const listEl = document.getElementById('historyList');
-            document.getElementById('totalItemsCount').innerText = scanHistory.length;
-
-            if (scanHistory.length === 0) {
-                listEl.innerHTML = '<div class="empty-history">ยังไม่มีรายการสแกน</div>';
-                return;
-            }
-
-            listEl.innerHTML = '';
-            scanHistory.forEach(item => {
-                const card = document.createElement('div');
-                card.className = 'history-item';
-                card.innerHTML = `
-                    <div class="hist-count">${item.qty}</div>
-                    <div class="hist-info">
-                        <div class="hist-code">${item.productCode}</div>
-                        <div class="hist-name">${item.productName}</div>
-                    </div>
-                    <button class="hist-delete" onclick="removeHistoryItem('${item.barcode}')">✖</button>
-                `;
-                listEl.appendChild(card);
-            });
-        }
-
-        // --- ระบบ Export เป็น Excel ---
-        function exportExcel() {
-            if (scanHistory.length === 0) {
-                alert("ไม่มีข้อมูลสำหรับส่งออก");
-                return;
-            }
-
-            // จัดเรียงข้อมูลเพื่อเตรียมลง Excel
-            const exportData = scanHistory.map((item, index) => ({
-                "No.": index + 1,
-                "Product Code": item.productCode,
-                "Product Name": item.productName,
-                "Barcode": item.barcode,
-                "Qty (จำนวน)": item.qty
-            }));
-
-            // สร้าง Workbook
-            const ws = XLSX.utils.json_to_sheet(exportData);
-            const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "Scan History");
-
-            // สร้างชื่อไฟล์แนบวันที่และเวลา
-            const now = new Date();
-            const dateStr = `${now.getFullYear()}${String(now.getMonth()+1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-            const timeStr = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-            const fileName = `Stock_Count_${dateStr}_${timeStr}.xlsx`;
-
-            // สั่งโหลดไฟล์
-            XLSX.writeFile(wb, fileName);
-            document.getElementById('barcodeInput').focus();
-        }
-
-        window.onload = function() {
-            fetchDatabase();
-        };
-    </script>
+    <script src="./app.js"></script>
 </body>
 </html>
